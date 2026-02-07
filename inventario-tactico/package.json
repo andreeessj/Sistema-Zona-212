@@ -1,13 +1,18 @@
 {
-  "name": "inventario-tactico",
+  "name": "zona-212",
+  "productName": "Zona 212",
+  "description": "Sistema de Gestión de Inventario y Ventas - Zona 212",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "author": "Andres Pantigoso",
   "type": "module",
+  "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && electron-builder",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "postinstall": "electron-rebuild"
   },
   "dependencies": {
     "better-sqlite3": "^12.6.2",
@@ -34,5 +39,35 @@
     "vite-plugin-electron": "^0.28.6",
     "vite-plugin-electron-renderer": "^0.14.5"
   },
-  "main": "dist-electron/main.js"
+  "build": {
+    "appId": "com.zona212.sistema",
+    "productName": "Zona 212",
+    "directories": {
+      "output": "dist_installer"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "public/electron-vite.svg"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Zona 212",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "public/electron-vite.svg",
+      "uninstallerIcon": "public/electron-vite.svg"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "node_modules/**/*"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**/*"
+    ]
+  }
 }

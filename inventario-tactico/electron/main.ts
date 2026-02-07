@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu } from 'electron' // 1. Añadimos Menu aquí
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as db from './database';
@@ -12,17 +12,30 @@ let win: BrowserWindow | null
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
 
 function createWindow() {
+  // 2. Quitamos el menú superior de toda la aplicación
+  Menu.setApplicationMenu(null);
+
   win = new BrowserWindow({
     icon: path.join(VITE_PUBLIC, 'electron-vite.svg'),
-    width: 1400, height: 900,
+    width: 1400, 
+    height: 900,
+    show: false, // No la mostramos hasta que esté lista para maximizarse
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
-      contextIsolation: true, nodeIntegration: false,
+      contextIsolation: true, 
+      nodeIntegration: false,
     },
   })
+
+  // 3. Forzamos el maximizado antes de mostrarla
+  win.maximize();
+  win.show();
+
   if (VITE_DEV_SERVER_URL) win.loadURL(VITE_DEV_SERVER_URL)
   else win.loadFile(path.join(DIST, 'index.html'))
 }
+
+// ... resto de tus IPC handlers se mantienen exactamente igual ...
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 app.whenReady().then(() => {

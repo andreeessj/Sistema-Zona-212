@@ -1,5 +1,56 @@
 import { useState, useEffect } from 'react'
 
+// --- ESTILOS & TEMA ---
+const THEME = {
+  bg: '#f0f2f5',
+  primary: '#4f46e5', // Índigo moderno
+  primaryHover: '#4338ca',
+  secondary: '#64748b',
+  success: '#10b981',
+  danger: '#ef4444',
+  text: '#1f2937',
+  textSoft: '#6b7280',
+  white: '#ffffff',
+  border: '#e5e7eb',
+  shadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+}
+
+// Inyectamos CSS global para hovers, scrollbars y resets
+const GLOBAL_STYLES = `
+  <style>
+    body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: ${THEME.bg}; color: ${THEME.text}; }
+    * { box-sizing: border-box; outline: none; }
+    
+    /* Scrollbar moderna */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Inputs y Selects */
+    input, select {
+      transition: all 0.2s;
+      border: 1px solid ${THEME.border};
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      border-color: ${THEME.primary};
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    }
+
+    /* Botones */
+    .btn { transition: transform 0.1s, opacity 0.2s; cursor: pointer; font-weight: 600; border: none; }
+    .btn:active { transform: scale(0.98); }
+    .btn:hover { opacity: 0.9; }
+
+    /* Animaciones */
+    .fade-in { animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+  </style>
+`
+
 function App() {
   const [view, setView] = useState<'inventory' | 'sales' | 'history' | 'config'>('inventory')
   
@@ -9,11 +60,9 @@ function App() {
   const [colors, setColors] = useState<any[]>([])
   const [sizes, setSizes] = useState<any[]>([])
 
-  // VENTAS & ESTADÍSTICAS
+  // VENTAS & STATS
   const [saleSearch, setSaleSearch] = useState('')
   const [cartItem, setCartItem] = useState<any>(null)
-  
-  // Stats States
   const [topProducts, setTopProducts] = useState<any[]>([]) 
   const [channelStats, setChannelStats] = useState<any[]>([]) 
 
@@ -28,29 +77,21 @@ function App() {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [form, setForm] = useState({
     name: '', description: '', categoryId: '', categoryName: '',
-    size: '', color: '', 
-    stock: '', 
-    purchasePrice: '', salePrice: ''      
+    size: '', color: '', stock: '', purchasePrice: '', salePrice: ''      
   })
 
-  // CONFIG AUX
+  // CONFIG
   const [newCat, setNewCat] = useState({ name: '', reqSize: false, sizeType: 'ropa' })
   const [newColor, setNewColor] = useState('')
 
-  // --- INIT ---
-  useEffect(() => { 
-    loadAllData();
-  }, [])
-
+  useEffect(() => { loadAllData(); }, [])
   useEffect(() => { if (view === 'sales') loadStats(); }, [view])
 
   const loadAllData = async () => {
     try {
       const [p, cat, col, siz] = await Promise.all([
-        (window as any).api.getProducts(),
-        (window as any).api.getCategories(),
-        (window as any).api.getColors(),
-        (window as any).api.getSizes()
+        (window as any).api.getProducts(), (window as any).api.getCategories(),
+        (window as any).api.getColors(), (window as any).api.getSizes()
       ])
       setProducts(p); setCategories(cat); setColors(col); setSizes(siz);
     } catch (e) { console.error(e) }
@@ -64,17 +105,16 @@ function App() {
     setChannelStats(channels)
   }
 
-  // ==================== LÓGICA VENTAS ====================
+  // --- LÓGICA DE NEGOCIO (Idéntica a la anterior) ---
   const handleSaleSubmit = async (e: any) => {
     e.preventDefault()
     if (!cartItem) return
     const qty = parseInt(saleForm.qty)
     if (isNaN(qty) || qty <= 0) return alert('❌ Cantidad inválida')
     if (qty > cartItem.stock) return alert(`❌ Stock insuficiente (Máx: ${cartItem.stock})`)
-
     const today = new Date().toISOString().split('T')[0]
     if (saleForm.date > today) return alert('❌ No puedes registrar ventas futuras.')
-
+    
     const totalUSD = qty * cartItem.sale_price_usd
     const finalChannel = saleForm.channel === 'Otro' ? saleForm.channelDetail : saleForm.channel
 
@@ -90,21 +130,15 @@ function App() {
     }
   }
 
-  // ==================== LÓGICA INVENTARIO ====================
   const handleProductSubmit = async (e: any) => {
     e.preventDefault()
     const stock = Number(form.stock); const pPrice = Number(form.purchasePrice); const sPrice = Number(form.salePrice);
     if (stock < 0 || pPrice < 0 || sPrice < 0) return alert('❌ No se permiten valores negativos')
-
     const cat = categories.find(c => c.id == form.categoryId)
     const reqSize = cat ? cat.requires_size === 1 : false
     if (reqSize && !form.size) return alert('❌ Categoría requiere talla')
 
-    const payload = {
-      ...form, stock, purchasePrice: pPrice, salePrice: sPrice,
-      categoryName: cat ? cat.name : 'Varios', size: reqSize ? form.size : 'N/A'
-    }
-
+    const payload = { ...form, stock, purchasePrice: pPrice, salePrice: sPrice, categoryName: cat ? cat.name : 'Varios', size: reqSize ? form.size : 'N/A' }
     try {
       if (editingId) await (window as any).api.updateProduct({ ...payload, id: editingId })
       else await (window as any).api.createProduct(payload)
@@ -114,227 +148,331 @@ function App() {
 
   const handleEdit = (p: any) => {
     setEditingId(p.id)
-    setForm({
-      name: p.name, description: p.description||'', categoryId: p.category_id, categoryName: p.category_name,
-      size: p.size, color: p.color, stock: String(p.stock), purchasePrice: String(p.purchase_price_usd), salePrice: String(p.sale_price_usd)
-    })
+    setForm({ name: p.name, description: p.description||'', categoryId: p.category_id, categoryName: p.category_name, size: p.size, color: p.color, stock: String(p.stock), purchasePrice: String(p.purchase_price_usd), salePrice: String(p.sale_price_usd) })
     setView('inventory'); window.scrollTo(0,0)
   }
-  const handleCancelEdit = () => {
-    setEditingId(null)
-    setForm({ name:'', description:'', categoryId: categories[0]?.id||'', categoryName:'', size:'', color: colors[0]?.name||'', stock:'', purchasePrice:'', salePrice:'' })
-  }
+  const handleCancelEdit = () => { setEditingId(null); setForm({ name:'', description:'', categoryId: categories[0]?.id||'', categoryName:'', size:'', color: colors[0]?.name||'', stock:'', purchasePrice:'', salePrice:'' }) }
   const handleDelete = async (id:number) => { if(confirm('¿Eliminar?')) { await (window as any).api.deleteProduct(id); loadAllData() } }
   const handleFormChange = (e: any) => { const { name, value } = e.target; setForm(prev => ({ ...prev, [name]: value })) }
 
-  // Variables Render
+  // Helpers
   const filteredProducts = products.filter(p => p.name.toLowerCase().includes(saleSearch.toLowerCase()))
   const currentCatObj = categories.find(c => c.id == form.categoryId)
   const showSize = currentCatObj ? currentCatObj.requires_size === 1 : false
   const targetSizeType = currentCatObj ? currentCatObj.size_type : 'ropa'
   const availableSizes = sizes.filter(s => s.type === targetSizeType)
   
-  const btnTab = (active: boolean) => ({ padding: '10px 15px', cursor: 'pointer', border: 'none', background: active ? '#343a40' : '#e9ecef', color: active ? 'white' : 'black', fontWeight: 'bold' as 'bold', marginRight: '5px', borderRadius: '5px 5px 0 0' })
-  const inputStyle = { width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }
+  // Estilos Auxiliares
+  const cardStyle = { background: THEME.white, borderRadius: '12px', boxShadow: THEME.shadow, padding: '24px', border: `1px solid ${THEME.border}` }
+  const inputStyle = { width: '100%', padding: '10px 12px', borderRadius: '8px', border: `1px solid ${THEME.border}`, outline: 'none', background: '#f9fafb' }
+  const labelStyle = { display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '600', color: THEME.textSoft }
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'Segoe UI, sans-serif', maxWidth: '1250px', margin: '0 auto', background: '#f4f6f9', minHeight: '100vh' }}>
+    <>
+      <div dangerouslySetInnerHTML={{ __html: GLOBAL_STYLES }} />
       
-      {/* HEADER LIMPIO (SIN BCV) */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '15px 20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', marginBottom: '20px' }}>
-        <h1 style={{ margin: 0, color:'#343a40' }}>Zona 212 <span style={{fontSize:'14px', color:'#999', fontWeight:'normal'}}>v8.1 Final</span></h1>
+      <div style={{ maxWidth: '1280px', margin: '0 auto', minHeight: '100vh', padding: '20px' }}>
         
-        <div>
-           <button onClick={() => setView('sales')} style={{...btnTab(view === 'sales'), background: view==='sales'?'#28a745':'#e9ecef'}}>💰 Ventas</button>
-           <button onClick={() => setView('history')} style={btnTab(view === 'history')}>📅 Historial</button>
-           <button onClick={() => setView('inventory')} style={btnTab(view === 'inventory')}>📦 Inventario</button>
-           <button onClick={() => setView('config')} style={btnTab(view === 'config')}>⚙️ Config</button>
-        </div>
-      </div>
-
-      {/* --- VISTA VENTAS --- */}
-      {view === 'sales' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 0.8fr', gap: '20px' }}>
-          
-          {/* 1. Buscador */}
-          <div style={{background:'white', padding:'15px', borderRadius:'8px', boxShadow:'0 1px 3px rgba(0,0,0,0.1)'}}>
-            <h3>🔍 Buscar</h3>
-            <input placeholder="Nombre..." value={saleSearch} onChange={e => setSaleSearch(e.target.value)} style={{...inputStyle, marginBottom:'10px'}} />
-            <div style={{ height:'500px', overflowY:'auto', borderTop:'1px solid #eee' }}>
-              {filteredProducts.map(p => (
-                <div key={p.id} onClick={() => { setCartItem(p); setSaleForm({...saleForm, qty:'1'}) }} 
-                     style={{ padding:'10px', borderBottom:'1px solid #eee', cursor:'pointer', background: cartItem?.id === p.id ? '#d1e7dd' : 'white', display:'flex', justifyContent:'space-between' }}>
-                  <div><div style={{fontWeight:'bold'}}>{p.name}</div><div style={{fontSize:'12px', color:'#666'}}>{p.size} | {p.color}</div></div>
-                  <div style={{textAlign:'right'}}><div style={{color:'#28a745', fontWeight:'bold'}}>${p.sale_price_usd}</div><div style={{fontSize:'11px', color: p.stock>0?'#666':'red'}}>Stock: {p.stock}</div></div>
-                </div>
-              ))}
-            </div>
+        {/* HEADER MODERNO */}
+        <header style={{ ...cardStyle, padding: '15px 30px', marginBottom: '25px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'linear-gradient(to right, #ffffff, #f9fafb)', gap: '40px'}}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '24px', fontWeight: '800', color: THEME.text, letterSpacing: '-0.5px' }}>
+              ZONA <span style={{ color: THEME.primary }}>212</span>
+            </h1>
+            <span style={{ fontSize: '12px', color: THEME.success, background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px', fontWeight: '600' }}>v8.2 Stable</span>
           </div>
 
-          {/* 2. Formulario */}
-          <div style={{ background:'white', padding:'20px', borderRadius:'8px', boxShadow:'0 1px 3px rgba(0,0,0,0.1)', height:'fit-content' }}>
-            <h3>🛒 Procesar Venta</h3>
-            {cartItem ? (
-              <form onSubmit={handleSaleSubmit}>
-                <div style={{ background:'#f8f9fa', padding:'10px', borderRadius:'5px', marginBottom:'15px', border:'1px solid #eee' }}>
-                  <h3 style={{margin:'0 0 5px 0'}}>{cartItem.name}</h3>
-                  <div style={{fontSize:'18px', color:'#28a745', fontWeight:'bold'}}>${cartItem.sale_price_usd}</div>
-                </div>
-                <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'10px', marginBottom:'10px'}}>
-                   <div><label>Cantidad</label><input type="number" value={saleForm.qty} onChange={e => setSaleForm({...saleForm, qty:e.target.value})} style={inputStyle} autoFocus /></div>
-                   <div><label>Fecha</label><input type="date" value={saleForm.date} max={new Date().toISOString().split('T')[0]} onChange={e => setSaleForm({...saleForm, date:e.target.value})} style={inputStyle} /></div>
-                </div>
-                <div style={{marginBottom:'10px'}}>
-                   <label>Canal</label>
-                   <select value={saleForm.channel} onChange={e => setSaleForm({...saleForm, channel:e.target.value})} style={inputStyle}>
-                     <option>Tienda Física</option><option>Instagram</option><option>Facebook</option><option>MercadoLibre</option><option>WhatsApp</option><option>Otro</option>
-                   </select>
-                </div>
-                {saleForm.channel === 'Otro' && <input placeholder="Detalle..." value={saleForm.channelDetail} onChange={e => setSaleForm({...saleForm, channelDetail:e.target.value})} style={{...inputStyle, marginBottom:'10px'}} />}
-                <button type="submit" style={{ width:'100%', padding:'15px', background:'#28a745', color:'white', border:'none', fontSize:'16px', fontWeight:'bold', marginTop:'15px', cursor:'pointer', borderRadius:'5px' }}>CONFIRMAR</button>
-              </form>
-            ) : <div style={{textAlign:'center', color:'#999', marginTop:'50px'}}>Selecciona un producto</div>}
-          </div>
+          <nav style={{ background: '#eef2ff', padding: '7px', borderRadius: '12px', display: 'flex', gap: '5px' }}>
+            {[
+              { id: 'sales', icon: '🛍️', label: 'Ventas' },
+              { id: 'history', icon: '📅', label: 'Historial' },
+              { id: 'inventory', icon: '📦', label: 'Inventario' },
+              { id: 'config', icon: '⚙️', label: 'Config' }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setView(tab.id as any)}
+                className="btn"
+                style={{
+                  padding: '8px 20px',
+                  borderRadius: '8px',
+                  background: view === tab.id ? THEME.white : 'transparent',
+                  color: view === tab.id ? THEME.primary : THEME.textSoft,
+                  boxShadow: view === tab.id ? '0 2px 5px rgba(0,0,0,0.05)' : 'none',
+                  fontSize: '14px'
+                }}
+              >
+                <span style={{ marginRight: '6px' }}>{tab.icon}</span>{tab.label}
+              </button>
+            ))}
+          </nav>
+        </header>
 
-          {/* 3. Stats */}
-          <div style={{ display:'flex', flexDirection:'column', gap:'20px' }}>
-            {/* Top Productos */}
-            <div style={{ background:'white', padding:'15px', borderRadius:'8px', boxShadow:'0 1px 3px rgba(0,0,0,0.1)' }}>
-              <h3 style={{marginTop:0}}>🏆 Top Mes</h3>
-              {topProducts.length === 0 ? <p style={{color:'#999', fontSize:'13px'}}>Sin ventas</p> : (
-                <ul style={{paddingLeft:'20px', margin:0, fontSize:'13px'}}>
-                  {topProducts.map((p, idx) => (
-                    <li key={idx} style={{marginBottom:'5px'}}><strong>{p.product_name}</strong> ({p.total_qty} un)</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {/* Top Canales */}
-            <div style={{ background:'white', padding:'15px', borderRadius:'8px', boxShadow:'0 1px 3px rgba(0,0,0,0.1)' }}>
-              <h3 style={{marginTop:0}}>📱 Canales Mes</h3>
-              {channelStats.length === 0 ? <p style={{color:'#999', fontSize:'13px'}}>Sin datos</p> : (
-                <div style={{display:'flex', flexDirection:'column', gap:'8px'}}>
-                  {channelStats.map((c, idx) => (
-                    <div key={idx} style={{fontSize:'13px'}}>
-                       <div style={{display:'flex', justifyContent:'space-between', marginBottom:'2px'}}>
-                          <span>{c.channel}</span><strong>${c.total.toFixed(2)}</strong>
-                       </div>
-                       <div style={{background:'#e9ecef', height:'6px', borderRadius:'3px', width:'100%'}}>
-                         <div style={{background:'#007bff', height:'100%', borderRadius:'3px', width: `${(c.total / channelStats[0].total) * 100}%`}}></div>
-                       </div>
+        {/* --- VISTA VENTAS --- */}
+        {view === 'sales' && (
+          <div className="fade-in" style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 0.8fr', gap: '20px', height: 'calc(100vh - 140px)' }}>
+            
+            {/* 1. Catálogo */}
+            <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '0' }}>
+              <div style={{ padding: '20px', borderBottom: `1px solid ${THEME.border}` }}>
+                <h3 style={{ margin: '0 0 10px 0', color: THEME.textSoft, fontSize: '14px', textTransform: 'uppercase' }}>🔎 Buscar Producto</h3>
+                <input 
+                  placeholder="Escribe el nombre del producto..." 
+                  value={saleSearch} 
+                  onChange={e => setSaleSearch(e.target.value)} 
+                  style={{ ...inputStyle, fontSize: '16px', padding: '12px' }} 
+                  autoFocus
+                />
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', padding: '10px' }}>
+                {filteredProducts.map(p => (
+                  <div key={p.id} onClick={() => { setCartItem(p); setSaleForm({...saleForm, qty:'1'}) }} 
+                       className="card-hover"
+                       style={{ 
+                         padding: '15px', marginBottom: '10px', borderRadius: '10px', cursor: 'pointer', transition: 'all 0.2s',
+                         background: cartItem?.id === p.id ? '#eff6ff' : 'white', 
+                         border: cartItem?.id === p.id ? `2px solid ${THEME.primary}` : `1px solid ${THEME.border}`,
+                         display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                       }}>
+                    <div>
+                      <div style={{ fontWeight: '700', fontSize: '15px', color: THEME.text }}>{p.name}</div>
+                      <div style={{ fontSize: '12px', color: THEME.textSoft, marginTop: '4px' }}>
+                        <span style={{ background: '#f3f4f6', padding: '2px 6px', borderRadius: '4px', marginRight: '5px' }}>{p.category_name}</span>
+                        {p.size !== 'N/A' && <span style={{ marginRight: '5px' }}>📏 {p.size}</span>}
+                        <span>🎨 {p.color}</span>
+                      </div>
                     </div>
-                  ))}
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ color: THEME.primary, fontWeight: '800', fontSize: '16px' }}>${p.sale_price_usd}</div>
+                      <div style={{ fontSize: '11px', fontWeight: '600', color: p.stock > 5 ? THEME.success : THEME.danger }}>
+                        {p.stock} unid.
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. Formulario de Venta */}
+            <div style={{ ...cardStyle, height: 'fit-content' }}>
+              <h3 style={{ marginTop: 0, color: THEME.text, borderBottom: `2px solid ${THEME.primary}`, paddingBottom: '10px', display: 'inline-block' }}>🛒 Facturación</h3>
+              
+              {cartItem ? (
+                <form onSubmit={handleSaleSubmit} className="fade-in">
+                  <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '10px', marginBottom: '20px', border: `1px solid ${THEME.border}`, textAlign: 'center' }}>
+                    <div style={{ fontSize: '13px', color: THEME.textSoft, marginBottom: '5px' }}>Producto Seleccionado</div>
+                    <div style={{ fontSize: '18px', fontWeight: '800', color: THEME.text }}>{cartItem.name}</div>
+                    <div style={{ fontSize: '24px', fontWeight: '900', color: THEME.primary, marginTop: '5px' }}>${cartItem.sale_price_usd}</div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '15px' }}>
+                     <div>
+                       <label style={labelStyle}>Cantidad</label>
+                       <input type="number" value={saleForm.qty} onChange={e => setSaleForm({...saleForm, qty:e.target.value})} style={{...inputStyle, fontSize: '18px', fontWeight: 'bold', textAlign: 'center'}} />
+                     </div>
+                     <div>
+                       <label style={labelStyle}>Fecha</label>
+                       <input type="date" value={saleForm.date} max={new Date().toISOString().split('T')[0]} onChange={e => setSaleForm({...saleForm, date:e.target.value})} style={inputStyle} />
+                     </div>
+                  </div>
+
+                  <div style={{ marginBottom: '15px' }}>
+                     <label style={labelStyle}>Canal de Venta</label>
+                     <select value={saleForm.channel} onChange={e => setSaleForm({...saleForm, channel:e.target.value})} style={inputStyle}>
+                       {['Tienda Física', 'Instagram', 'Facebook', 'MercadoLibre', 'WhatsApp', 'Otro'].map(c => <option key={c}>{c}</option>)}
+                     </select>
+                  </div>
+
+                  {saleForm.channel === 'Otro' && (
+                    <div style={{ marginBottom: '15px' }} className="fade-in">
+                       <label style={labelStyle}>Especifique</label>
+                       <input placeholder="Ej. Referido..." value={saleForm.channelDetail} onChange={e => setSaleForm({...saleForm, channelDetail:e.target.value})} style={inputStyle} />
+                    </div>
+                  )}
+
+                  <button type="submit" className="btn" style={{ width: '100%', padding: '16px', background: THEME.success, color: 'white', borderRadius: '8px', fontSize: '16px', marginTop: '10px', boxShadow: '0 4px 6px rgba(16, 185, 129, 0.3)' }}>
+                    ✅ CONFIRMAR VENTA
+                  </button>
+                </form>
+              ) : (
+                <div style={{ textAlign: 'center', padding: '40px 20px', color: THEME.textSoft }}>
+                  <div style={{ fontSize: '40px', marginBottom: '10px', opacity: 0.5 }}>👈</div>
+                  Selecciona un producto del catálogo para comenzar.
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* --- VISTA INVENTARIO --- */}
-      {view === 'inventory' && (
-        <div style={{background:'white', padding:'20px', borderRadius:'8px', boxShadow:'0 1px 3px rgba(0,0,0,0.1)'}}>
-           <div style={{ background: editingId ? '#fff3cd' : '#f8f9fa', padding: '20px', borderRadius: '8px', marginBottom: '20px', border:'1px solid #eee' }}>
-            <h3 style={{margin:'0 0 15px 0'}}>{editingId ? '✏️ Editar Producto' : '➕ Nuevo Producto'}</h3>
-            <form onSubmit={handleProductSubmit}>
-               <div style={{display:'grid', gridTemplateColumns:'2fr 1fr 1fr', gap:'15px', marginBottom:'10px'}}>
-                  <div><label>Nombre</label><input name="name" value={form.name} onChange={handleFormChange} style={inputStyle} required/></div>
-                  <div><label>Categoría</label><select name="categoryId" value={form.categoryId} onChange={handleFormChange} style={inputStyle}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-                  <div><label>Stock</label><input type="number" name="stock" value={form.stock} onChange={handleFormChange} style={{...inputStyle, background:'white'}} placeholder="0"/></div>
-               </div>
-               <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 2fr', gap:'15px', marginBottom:'10px'}}>
-                  {showSize ? <div><label>Talla ({targetSizeType})</label><select name="size" value={form.size} onChange={handleFormChange} style={inputStyle}><option value="">-</option>{availableSizes.map(s=><option key={s.id} value={s.name}>{s.name}</option>)}</select></div> : <div><label>Talla</label><div style={{color:'#999', padding:'8px'}}>N/A</div></div>}
-                  <div><label>Color</label><select name="color" value={form.color} onChange={handleFormChange} style={inputStyle}>{colors.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></div>
-                  <div><label>Descripción</label><input name="description" value={form.description} onChange={handleFormChange} style={inputStyle}/></div>
-               </div>
-               <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 2fr', gap:'15px'}}>
-                  <div><label>Costo ($)</label><input type="number" step="0.01" name="purchasePrice" value={form.purchasePrice} onChange={handleFormChange} style={inputStyle}/></div>
-                  <div><label>Venta ($)</label><input type="number" step="0.01" name="salePrice" value={form.salePrice} onChange={handleFormChange} style={inputStyle}/></div>
-                  <div style={{display:'flex', gap:'10px', alignItems:'end'}}>
-                    <button style={{flex:1, padding:'10px', background:'#007bff', color:'white', border:'none', cursor:'pointer', borderRadius:'4px'}}>{editingId?'GUARDAR CAMBIOS':'CREAR PRODUCTO'}</button>
-                    {editingId && <button type="button" onClick={handleCancelEdit} style={{background:'#6c757d', color:'white', border:'none', padding:'0 15px', cursor:'pointer', borderRadius:'4px'}}>Cancelar</button>}
+            {/* 3. Estadísticas Rápidas */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{ ...cardStyle, padding: '20px' }}>
+                <h4 style={{ margin: '0 0 15px 0', color: THEME.textSoft, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '1px' }}>🏆 Top Productos (Mes)</h4>
+                {topProducts.length === 0 ? <p style={{fontSize:'13px', color: THEME.textSoft}}>Sin datos recientes.</p> : (
+                  <ul style={{ padding: 0, margin: 0, listStyle: 'none' }}>
+                    {topProducts.map((p, idx) => (
+                      <li key={idx} style={{ marginBottom: '10px', fontSize: '13px', display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #eee', paddingBottom: '5px' }}>
+                        <span style={{ fontWeight: '600', color: THEME.text }}>{idx + 1}. {p.product_name}</span>
+                        <span style={{ background: '#e0e7ff', color: THEME.primary, padding: '2px 6px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>{p.total_qty} un</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div style={{ ...cardStyle, padding: '20px' }}>
+                <h4 style={{ margin: '0 0 15px 0', color: THEME.textSoft, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '1px' }}>📊 Canales (Mes)</h4>
+                {channelStats.length === 0 ? <p style={{fontSize:'13px', color: THEME.textSoft}}>Sin datos.</p> : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {channelStats.map((c, idx) => (
+                      <div key={idx} style={{ fontSize: '12px' }}>
+                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', fontWeight: '600' }}>
+                            <span>{c.channel}</span> <span>${c.total.toFixed(2)}</span>
+                         </div>
+                         <div style={{ background: '#f3f4f6', height: '6px', borderRadius: '3px', width: '100%', overflow: 'hidden' }}>
+                           <div style={{ background: idx === 0 ? THEME.primary : THEME.secondary, height: '100%', borderRadius: '3px', width: `${(c.total / channelStats[0].total) * 100}%` }}></div>
+                         </div>
+                      </div>
+                    ))}
                   </div>
-               </div>
-            </form>
-           </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
-           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:'14px' }}>
-            <thead style={{background:'#343a40', color:'white'}}><tr><th style={{padding:'12px'}}>Producto</th><th style={{padding:'12px', textAlign:'center'}}>Stock</th><th style={{padding:'12px'}}>Precio USD</th><th style={{padding:'12px', textAlign:'right'}}>Acciones</th></tr></thead>
-            <tbody>
-              {products.map(p => (
-                <tr key={p.id} style={{borderBottom:'1px solid #eee'}}>
-                  <td style={{padding:'12px'}}><strong>{p.name}</strong><br/><span style={{color:'#666', fontSize:'12px'}}>{p.category_name} | {p.size} | {p.color}</span></td>
-                  <td style={{padding:'12px', textAlign:'center'}}>
-                      <span style={{fontWeight:'bold', color:p.stock<5?'red':'black'}}>{p.stock}</span>
-                  </td>
-                  <td style={{padding:'12px', color:'#28a745', fontWeight:'bold'}}>${p.sale_price_usd}</td>
-                  <td style={{padding:'12px', textAlign:'right'}}>
-                    <button onClick={() => handleEdit(p)} style={{marginRight:'10px', background:'none', border:'none', cursor:'pointer', fontSize:'16px'}}>✏️</button>
-                    <button onClick={() => handleDelete(p.id)} style={{background:'none', border:'none', cursor:'pointer', color:'red', fontSize:'16px'}}>🗑️</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-           </table>
-        </div>
-      )}
-
-      {/* --- VISTA HISTORIAL (BLINDADA) --- */}
-      {view === 'history' && <SalesHistoryView />}
-
-      {/* --- CONFIG --- */}
-      {view === 'config' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-           
-           {/* CATEGORÍAS */}
-           <div style={{background:'white', padding:'20px', borderRadius:'8px', boxShadow:'0 1px 3px rgba(0,0,0,0.1)'}}>
-             <h3 style={{borderBottom:'2px solid #007bff', paddingBottom:'10px', marginTop:0}}>📂 Categorías</h3>
-             <form onSubmit={e=>{e.preventDefault(); (window as any).api.createCategory(newCat).then(()=> { loadAllData(); setNewCat({...newCat, name:''}) })}} style={{marginBottom:'15px', background:'#f8f9fa', padding:'10px', borderRadius:'5px'}}>
-               <input value={newCat.name} onChange={e=>setNewCat({...newCat,name:e.target.value})} style={inputStyle} placeholder="Nueva Categoría" required/>
-               <div style={{margin:'10px 0', display:'flex', alignItems:'center', gap:'10px'}}>
-                 <input type="checkbox" checked={newCat.reqSize} onChange={e=>setNewCat({...newCat,reqSize:e.target.checked})}/> <label>Usa Talla?</label>
-               </div>
-               {newCat.reqSize && (
-                 <select value={newCat.sizeType} onChange={e=>setNewCat({...newCat,sizeType:e.target.value})} style={{...inputStyle, marginBottom:'10px'}}>
-                   <option value="ropa">Ropa (S, M, L...)</option>
-                   <option value="pantalon">Pantalón (30/32...)</option>
-                   <option value="capacidad">Capacidad (Litros)</option>
-                 </select>
-               )}
-               <button style={{width:'100%', background:'#007bff', color:'white', border:'none', padding:'8px', borderRadius:'4px', cursor:'pointer'}}>Agregar Categoría</button>
-             </form>
-             <ul style={{listStyle:'none', padding:0, maxHeight:'300px', overflowY:'auto'}}>
-               {categories.map(c=><li key={c.id} style={{display:'flex', justifyContent:'space-between', padding:'8px', borderBottom:'1px solid #eee'}}>
-                 <span>{c.name} <small style={{color:'#999'}}>({c.requires_size ? 'Talla' : 'Simple'})</small></span>
-                 <button onClick={()=>(window as any).api.deleteCategory(c.id).then(loadAllData)} style={{color:'red', border:'none', background:'none', cursor:'pointer'}}>✖</button>
-               </li>)}
-             </ul>
-           </div>
-           
-           {/* COLORES */}
-           <div style={{background:'white', padding:'20px', borderRadius:'8px', boxShadow:'0 1px 3px rgba(0,0,0,0.1)'}}>
-             <h3 style={{borderBottom:'2px solid #28a745', paddingBottom:'10px', marginTop:0}}>🎨 Colores</h3>
-             <form onSubmit={e=>{e.preventDefault();(window as any).api.createColor(newColor).then(loadAllData);setNewColor('')}} style={{marginBottom:'15px', display:'flex', gap:'5px'}}>
-               <input value={newColor} onChange={e=>setNewColor(e.target.value)} style={inputStyle} placeholder="Nuevo Color"/>
-               <button style={{background:'#28a745', color:'white', border:'none', padding:'0 15px', borderRadius:'4px', cursor:'pointer'}}>+</button>
-             </form>
-             <div style={{display:'flex', flexWrap:'wrap', gap:'5px'}}>
-               {colors.map(c=>(
-                 <span key={c.id} style={{background:'#e9ecef', padding:'5px 10px', borderRadius:'15px', fontSize:'14px', display:'flex', alignItems:'center', gap:'5px'}}>
-                   {c.name}
-                   <button onClick={()=>(window as any).api.deleteColor(c.id).then(loadAllData)} style={{border:'none', background:'none', color:'#999', cursor:'pointer', fontSize:'10px'}}>✖</button>
-                 </span>
-               ))}
+        {/* --- VISTA INVENTARIO --- */}
+        {view === 'inventory' && (
+          <div className="fade-in">
+             <div style={{ ...cardStyle, marginBottom: '25px', background: editingId ? '#fffbeb' : THEME.white, border: editingId ? '2px solid #fcd34d' : cardStyle.border }}>
+              <h3 style={{ margin: '0 0 20px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                {editingId ? '✏️ Editando Producto' : '✨ Nuevo Producto'}
+              </h3>
+              <form onSubmit={handleProductSubmit}>
+                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '20px', marginBottom: '15px' }}>
+                    <div><label style={labelStyle}>Nombre del Producto</label><input name="name" value={form.name} onChange={handleFormChange} style={inputStyle} required placeholder="Ej. Franela Básica..."/></div>
+                    <div><label style={labelStyle}>Categoría</label><select name="categoryId" value={form.categoryId} onChange={handleFormChange} style={inputStyle}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+                    <div><label style={labelStyle}>Stock Inicial</label><input type="number" name="stock" value={form.stock} onChange={handleFormChange} style={inputStyle} placeholder="0"/></div>
+                 </div>
+                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: '20px', marginBottom: '15px' }}>
+                    {showSize ? <div><label style={labelStyle}>Talla ({targetSizeType})</label><select name="size" value={form.size} onChange={handleFormChange} style={inputStyle}><option value="">- Seleccionar -</option>{availableSizes.map(s=><option key={s.id} value={s.name}>{s.name}</option>)}</select></div> : <div><label style={labelStyle}>Talla</label><input disabled value="N/A" style={{...inputStyle, background: '#f3f4f6', color: '#999'}}/></div>}
+                    <div><label style={labelStyle}>Color</label><select name="color" value={form.color} onChange={handleFormChange} style={inputStyle}>{colors.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></div>
+                    <div><label style={labelStyle}>Descripción (Opcional)</label><input name="description" value={form.description} onChange={handleFormChange} style={inputStyle} placeholder="Detalles extra..."/></div>
+                 </div>
+                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: '20px' }}>
+                    <div><label style={labelStyle}>Costo ($)</label><input type="number" step="0.01" name="purchasePrice" value={form.purchasePrice} onChange={handleFormChange} style={inputStyle} placeholder="0.00"/></div>
+                    <div><label style={labelStyle}>Venta ($)</label><input type="number" step="0.01" name="salePrice" value={form.salePrice} onChange={handleFormChange} style={inputStyle} placeholder="0.00"/></div>
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
+                      <button className="btn" style={{ flex: 1, padding: '12px', background: THEME.primary, color: 'white', borderRadius: '8px', boxShadow: '0 4px 6px rgba(79, 70, 229, 0.3)' }}>{editingId?'GUARDAR CAMBIOS':'CREAR PRODUCTO'}</button>
+                      {editingId && <button type="button" onClick={handleCancelEdit} className="btn" style={{ background: THEME.secondary, color: 'white', padding: '12px 20px', borderRadius: '8px' }}>Cancelar</button>}
+                    </div>
+                 </div>
+              </form>
              </div>
-           </div>
-        </div>
-      )}
-    </div>
+
+             <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+                <thead style={{ background: '#f8fafc', borderBottom: `2px solid ${THEME.border}`, color: THEME.textSoft }}>
+                  <tr>
+                    <th style={{ padding: '15px', textAlign: 'left' }}>Producto / Detalles</th>
+                    <th style={{ padding: '15px', textAlign: 'center' }}>Stock</th>
+                    <th style={{ padding: '15px', textAlign: 'right' }}>Precio</th>
+                    <th style={{ padding: '15px', textAlign: 'right' }}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map((p, i) => (
+                    <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9', background: i % 2 === 0 ? 'white' : '#fafafa' }}>
+                      <td style={{ padding: '15px' }}>
+                        <div style={{ fontWeight: '700', color: THEME.text }}>{p.name}</div>
+                        <div style={{ fontSize: '12px', color: THEME.textSoft, marginTop: '4px' }}>
+                          <span style={{background:'#e0e7ff', color: THEME.primary, padding:'2px 6px', borderRadius:'4px', marginRight:'6px'}}>{p.category_name}</span>
+                          {p.size !== 'N/A' && <span style={{ marginRight: '6px' }}>{p.size}</span>}
+                          <span>{p.color}</span>
+                        </div>
+                      </td>
+                      <td style={{ padding: '15px', textAlign: 'center' }}>
+                          <span style={{ fontWeight: '700', color: p.stock < 5 ? THEME.danger : THEME.text, background: p.stock < 5 ? '#fef2f2' : 'transparent', padding: '4px 10px', borderRadius: '20px' }}>
+                            {p.stock}
+                          </span>
+                      </td>
+                      <td style={{ padding: '15px', textAlign: 'right', fontWeight: '700', color: THEME.success }}>${p.sale_price_usd}</td>
+                      <td style={{ padding: '15px', textAlign: 'right' }}>
+                        <button onClick={() => handleEdit(p)} className="btn" style={{ marginRight: '8px', background: '#eff6ff', color: THEME.primary, padding: '6px 10px', borderRadius: '6px' }}>✏️</button>
+                        <button onClick={() => handleDelete(p.id)} className="btn" style={{ background: '#fef2f2', color: THEME.danger, padding: '6px 10px', borderRadius: '6px' }}>🗑️</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+             </div>
+          </div>
+        )}
+
+        {/* --- VISTA HISTORIAL --- */}
+        {view === 'history' && (
+          <div className="fade-in">
+             <SalesHistoryView />
+          </div>
+        )}
+
+        {/* --- CONFIG --- */}
+        {view === 'config' && (
+          <div className="fade-in" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '25px' }}>
+             
+             {/* CATEGORÍAS */}
+             <div style={cardStyle}>
+               <h3 style={{ borderBottom: `2px solid ${THEME.primary}`, paddingBottom: '10px', marginTop: 0, color: THEME.primary }}>📂 Categorías</h3>
+               <form onSubmit={e=>{e.preventDefault(); (window as any).api.createCategory(newCat).then(()=> { loadAllData(); setNewCat({...newCat, name:''}) })}} style={{marginBottom:'20px', background:'#f8fafc', padding:'15px', borderRadius:'8px', border:`1px solid ${THEME.border}`}}>
+                 <label style={labelStyle}>Nombre Nueva Categoría</label>
+                 <input value={newCat.name} onChange={e=>setNewCat({...newCat,name:e.target.value})} style={inputStyle} placeholder="Ej. Pantalones" required/>
+                 <div style={{ margin: '15px 0', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px' }}>
+                   <input type="checkbox" checked={newCat.reqSize} onChange={e=>setNewCat({...newCat,reqSize:e.target.checked})} id="chkSize" style={{width:'auto'}}/> 
+                   <label htmlFor="chkSize" style={{cursor:'pointer'}}>¿Requiere Talla?</label>
+                 </div>
+                 {newCat.reqSize && (
+                   <div className="fade-in">
+                     <label style={labelStyle}>Tipo de Talla</label>
+                     <select value={newCat.sizeType} onChange={e=>setNewCat({...newCat,sizeType:e.target.value})} style={{...inputStyle, marginBottom:'10px'}}>
+                       <option value="ropa">Ropa (S, M, L...)</option>
+                       <option value="pantalon">Pantalón (30/32...)</option>
+                       <option value="capacidad">Capacidad (Litros)</option>
+                     </select>
+                   </div>
+                 )}
+                 <button className="btn" style={{width:'100%', background: THEME.primary, color:'white', padding:'10px', borderRadius:'6px', marginTop:'5px'}}>+ Agregar Categoría</button>
+               </form>
+               <ul style={{ listStyle: 'none', padding: 0, maxHeight: '300px', overflowY: 'auto' }}>
+                 {categories.map(c=><li key={c.id} style={{display:'flex', justifyContent:'space-between', padding:'10px', borderBottom:`1px solid ${THEME.border}`, alignItems:'center'}}>
+                   <span style={{fontWeight:'500'}}>{c.name} <small style={{color:THEME.textSoft, marginLeft:'5px'}}>({c.requires_size ? 'Con Talla' : 'Simple'})</small></span>
+                   <button onClick={()=>(window as any).api.deleteCategory(c.id).then(loadAllData)} className="btn" style={{color:THEME.danger, background:'#fef2f2', width:'24px', height:'24px', borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center'}}>×</button>
+                 </li>)}
+               </ul>
+             </div>
+             
+             {/* COLORES */}
+             <div style={cardStyle}>
+               <h3 style={{ borderBottom: `2px solid ${THEME.success}`, paddingBottom: '10px', marginTop: 0, color: THEME.success }}>🎨 Colores</h3>
+               <form onSubmit={e=>{e.preventDefault();(window as any).api.createColor(newColor).then(loadAllData);setNewColor('')}} style={{marginBottom:'20px', display:'flex', gap:'8px'}}>
+                 <input value={newColor} onChange={e=>setNewColor(e.target.value)} style={inputStyle} placeholder="Nuevo Color..."/>
+                 <button className="btn" style={{background: THEME.success, color:'white', padding:'0 20px', borderRadius:'8px'}}>Agregar</button>
+               </form>
+               <div style={{display:'flex', flexWrap:'wrap', gap:'8px'}}>
+                 {colors.map(c=>(
+                   <span key={c.id} style={{background:'white', border:`1px solid ${THEME.border}`, padding:'6px 12px', borderRadius:'20px', fontSize:'13px', display:'flex', alignItems:'center', gap:'6px', boxShadow:'0 1px 2px rgba(0,0,0,0.05)'}}>
+                     <div style={{width:'10px', height:'10px', borderRadius:'50%', background: THEME.text}}></div>
+                     {c.name}
+                     <button onClick={()=>(window as any).api.deleteColor(c.id).then(loadAllData)} className="btn" style={{color:THEME.textSoft, marginLeft:'2px'}}>×</button>
+                   </span>
+                 ))}
+               </div>
+             </div>
+          </div>
+        )}
+      </div>
+    </>
   )
 }
 
-// Historial BLINDADO (Sin errores de pantalla blanca)
+// --- HISTORIAL (Visualmente Mejorado) ---
 function SalesHistoryView() {
   const [history, setHistory] = useState<any[]>([])
   const [errorMsg, setErrorMsg] = useState('')
@@ -343,7 +481,6 @@ function SalesHistoryView() {
     (window as any).api.getSalesHistory()
       .then((data: any) => {
         if (Array.isArray(data)) {
-          // Sanitizar datos para evitar crashes
           const safeData = data.map((item: any) => ({
             id: item?.id || Math.random(),
             date: (item?.date && typeof item.date === 'string') ? item.date : '2020-01-01',
@@ -359,7 +496,7 @@ function SalesHistoryView() {
       .catch((err: any) => setErrorMsg("Error BD"))
   }, [])
 
-  if (errorMsg) return <div style={{padding:'20px', color:'red'}}>⚠️ {errorMsg}</div>
+  if (errorMsg) return <div style={{padding:'20px', color: THEME.danger, background: '#fef2f2', borderRadius:'8px'}}>⚠️ {errorMsg}</div>
   
   const grouped = history.reduce((acc: any, sale: any) => {
     try {
@@ -372,47 +509,46 @@ function SalesHistoryView() {
 
   const sortedMonths = Object.keys(grouped).sort().reverse()
 
-  if (history.length === 0) return <div style={{padding:'40px', textAlign:'center', color:'#999'}}>📭 Historial Vacío</div>
+  if (history.length === 0) return <div style={{padding:'60px', textAlign:'center', color: THEME.textSoft, background:'white', borderRadius:'12px', border:`1px solid ${THEME.border}`}}>📭 Historial de ventas vacío</div>
 
   return (
-    <div style={{background:'white', padding:'20px', borderRadius:'8px', boxShadow:'0 1px 3px rgba(0,0,0,0.1)'}}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
       {sortedMonths.map(month => {
         let monthTitle = month;
         try { if(month !== 'Sin Fecha') monthTitle = new Date(`${month}-02`).toLocaleDateString('es-ES', {month:'long', year:'numeric'}).toUpperCase(); } catch(e){}
 
+        const monthTotal = grouped[month].reduce((sum:number, s:any)=>sum + s.total_price, 0);
+
         return (
-          <div key={month} style={{marginBottom:'30px'}}>
-             <h3 style={{background:'#343a40', color:'white', padding:'10px', margin:0, borderRadius:'5px 5px 0 0'}}>{monthTitle}</h3>
+          <div key={month} style={{ background: THEME.white, borderRadius: '12px', boxShadow: THEME.shadow, border: `1px solid ${THEME.border}`, overflow: 'hidden' }}>
+             <div style={{ background: THEME.text, color: 'white', padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ margin: 0, fontSize: '15px', letterSpacing: '1px' }}>{monthTitle}</h3>
+                <span style={{ background: 'rgba(255,255,255,0.2)', padding: '2px 10px', borderRadius: '4px', fontSize: '13px' }}>Total: ${monthTotal.toFixed(2)}</span>
+             </div>
              <table style={{width:'100%', borderCollapse:'collapse'}}>
-               <thead style={{background:'#f1f3f5', fontSize:'14px'}}>
+               <thead style={{background:'#f8fafc', fontSize:'13px', color: THEME.textSoft}}>
                  <tr>
-                   <th style={{padding:'10px', textAlign:'left'}}>Fecha</th>
-                   <th style={{padding:'10px', textAlign:'left'}}>Producto</th>
-                   <th style={{padding:'10px'}}>Canal</th>
-                   <th style={{padding:'10px'}}>Cant.</th>
-                   <th style={{padding:'10px', textAlign:'right'}}>Total $</th>
+                   <th style={{padding:'12px 20px', textAlign:'left'}}>Día</th>
+                   <th style={{padding:'12px', textAlign:'left'}}>Producto</th>
+                   <th style={{padding:'12px'}}>Canal</th>
+                   <th style={{padding:'12px', textAlign:'center'}}>Cant.</th>
+                   <th style={{padding:'12px 20px', textAlign:'right'}}>Total $</th>
                  </tr>
                </thead>
-               <tbody>
-                 {grouped[month].map((h:any) => (
-                   <tr key={h.id} style={{borderBottom:'1px solid #eee'}}>
-                     <td style={{padding:'10px'}}>{h.date}</td>
-                     <td style={{padding:'10px'}}>{h.product_name}</td>
-                     <td style={{padding:'10px', textAlign:'center'}}>
-                        <span style={{background:'#eee', padding:'2px 8px', borderRadius:'10px', fontSize:'12px'}}>
+               <tbody style={{ fontSize: '14px' }}>
+                 {grouped[month].map((h:any, idx:number) => (
+                   <tr key={h.id} style={{ borderBottom: '1px solid #f1f5f9', background: idx % 2 === 0 ? 'white' : '#fafafa' }}>
+                     <td style={{padding:'12px 20px', color: THEME.textSoft}}>{h.date.substring(8)}</td>
+                     <td style={{padding:'12px', fontWeight: '600'}}>{h.product_name}</td>
+                     <td style={{padding:'12px', textAlign:'center'}}>
+                        <span style={{background: '#eff6ff', color: THEME.primary, padding:'3px 8px', borderRadius:'12px', fontSize:'11px', fontWeight: '600'}}>
                           {h.channel === 'Otro' ? h.channel_detail : h.channel}
                         </span>
                      </td>
-                     <td style={{padding:'10px', textAlign:'center'}}>{h.quantity}</td>
-                     <td style={{padding:'10px', textAlign:'right', fontWeight:'bold'}}>${h.total_price.toFixed(2)}</td>
+                     <td style={{padding:'12px', textAlign:'center', color: THEME.textSoft}}>{h.quantity}</td>
+                     <td style={{padding:'12px 20px', textAlign:'right', fontWeight:'700', color: THEME.success}}>${h.total_price.toFixed(2)}</td>
                    </tr>
                  ))}
-                 <tr style={{background:'#fff3cd', fontWeight:'bold'}}>
-                   <td colSpan={4} style={{padding:'10px', textAlign:'right'}}>TOTAL MES:</td>
-                   <td style={{padding:'10px', textAlign:'right'}}>
-                      ${grouped[month].reduce((sum:number, s:any)=>sum + s.total_price, 0).toFixed(2)}
-                   </td>
-                 </tr>
                </tbody>
              </table>
           </div>

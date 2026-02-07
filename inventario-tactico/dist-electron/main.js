@@ -1,4 +1,4 @@
-import { app, ipcMain, BrowserWindow } from "electron";
+import { app, ipcMain, Menu, BrowserWindow } from "electron";
 import path$1 from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
@@ -147,16 +147,21 @@ const VITE_PUBLIC = app.isPackaged ? DIST : path$1.join(DIST, "../public");
 let win;
 const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
 function createWindow() {
+  Menu.setApplicationMenu(null);
   win = new BrowserWindow({
     icon: path$1.join(VITE_PUBLIC, "electron-vite.svg"),
     width: 1400,
     height: 900,
+    show: false,
+    // No la mostramos hasta que esté lista para maximizarse
     webPreferences: {
       preload: path$1.join(__dirname$1, "preload.mjs"),
       contextIsolation: true,
       nodeIntegration: false
     }
   });
+  win.maximize();
+  win.show();
   if (VITE_DEV_SERVER_URL) win.loadURL(VITE_DEV_SERVER_URL);
   else win.loadFile(path$1.join(DIST, "index.html"));
 }
